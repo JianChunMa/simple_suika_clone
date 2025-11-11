@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍉 Suika Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 90%;
+        }
+
+        #game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .score-display {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        #canvas-wrapper {
+            position: relative;
+            background: linear-gradient(to bottom, #fff5e1 0%, #ffe4b5 100%);
+            border: 4px solid #8b4513;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 600px;
+        }
+
+        #next-fruit {
+            text-align: center;
+            margin: 15px 0;
+            padding: 15px;
+            background: #f0f8ff;
+            border-radius: 10px;
+        }
+
+        #next-fruit-preview {
+            font-size: 40px;
+            margin: 10px 0;
+        }
+
+        #menu-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .menu-title {
+            font-size: 48px;
+            color: white;
+            margin-bottom: 30px;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            margin: 10px;
+            border-radius: 25px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #pause-btn {
+            background: #ff6b6b;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+
+        .game-info {
+            color: white;
+            margin: 15px 0;
+            font-size: 18px;
+            text-align: center;
+        }
+
+        #instructions {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 400px;
+            color: white;
+            margin: 20px;
+        }
+
+        #instructions h3 {
+            margin-bottom: 10px;
+        }
+
+        #instructions ul {
+            text-align: left;
+            margin-left: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="game-header">
+            <div class="score-display">
+                <div>Score: <span id="score">0</span></div>
+                <div>High: <span id="high-score">0</span></div>
+            </div>
+            <button id="pause-btn" class="btn hidden">⏸ Pause</button>
+        </div>
+
+        <div id="next-fruit" class="hidden">
+            <div style="font-size: 14px; font-weight: bold;">Next Fruit:</div>
+            <div id="next-fruit-preview">🍒</div>
+        </div>
+
+        <div id="canvas-wrapper">
+            <canvas id="game-canvas"></canvas>
+            
+            <div id="menu-screen">
+                <div class="menu-title">🍉 Suika Game</div>
+                <button class="btn" onclick="startGame()">▶ Play</button>
+                <button class="btn" onclick="showInstructions()">❓ How to Play</button>
+            </div>
+
+            <div id="game-over-screen" class="hidden">
+                <div class="menu-title">Game Over!</div>
+                <div class="game-info">Final Score: <span id="final-score">0</span></div>
+                <div class="game-info">High Score: <span id="final-high-score">0</span></div>
+                <button class="btn" onclick="restartGame()">🔄 Retry</button>
+                <button class="btn" onclick="backToMenu()">🏠 Menu</button>
+            </div>
+
+            <div id="instructions" class="hidden">
+                <h3>How to Play:</h3>
+                <ul>
+                    <li>Click to drop fruits</li>
+                    <li>Move mouse to position</li>
+                    <li>Match 2 same fruits to merge</li>
+                    <li>Create bigger fruits for more points</li>
+                    <li>Don't let fruits overflow the top!</li>
+                </ul>
+                <button class="btn" onclick="hideInstructions()" style="margin-top: 15px;">Got it!</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Set canvas size
+        canvas.width = 450;
+        canvas.height = 600;
+
+        // Game constants
+        const FRUITS = [
+            { emoji: '🍒', size: 20, points: 1, color: '#ff6b9d' },
+            { emoji: '🍓', size: 28, points: 3, color: '#ff4757' },
+            { emoji: '🍇', size: 35, points: 6, color: '#a29bfe' },
+            { emoji: '🍊', size: 42, points: 10, color: '#ff7f50' },
+            { emoji: '🍎', size: 50, points: 15, color: '#ff6348' },
+            { emoji: '🍐', size: 58, points: 21, color: '#c7ecee' },
+            { emoji: '🍑', size: 66, points: 28, color: '#ffcccc' },
+            { emoji: '🍍', size: 74, points: 36, color: '#ffd93d' },
+            { emoji: '🍈', size: 82, points: 45, color: '#95e1d3' },
+            { emoji: '🍉', size: 90, points: 55, color: '#ff6b81' }
+        ];
+
+        const GRAVITY = 0.5;
+        const DAMPING = 0.7;
+        const GROUND = canvas.height - 10;
+        const WALLS = { left: 10, right: canvas.width - 10 };
+        const DANGER_LINE = 100;
+
+        // Game state
+        let gameState = 'MENU'; // MENU, PLAYING, PAUSED, GAME_OVER
+        let fruits = [];
+        let currentFruit = null;
+        let nextFruitLevel = 0;
+        let score = 0;
+        let highScore = localStorage.getItem('suikaHighScore') || 0;
+        let mouseX = canvas.width / 2;
+        let canDrop = true;
+        let comboCount = 0;
+
+        document.getElementById('high-score').textContent = highScore;
+
+        // Physics class for fruits
+        class Fruit {
+            constructor(x, y, level) {
+                this.x = x;
+                this.y = y;
+                this.level = level;
+                this.radius = FRUITS[level].size;
+                this.vx = 0;
+                this.vy = 0;
+                this.emoji = FRUITS[level].emoji;
+                this.color = FRUITS[level].color;
+                this.settled = false;
+                this.merging = false;
+                this.scale = 0.5;
+                this.rotation = 0;
+            }
+
+            update() {
+                if (this.merging) return;
+
+                // Gravity
+                this.vy += GRAVITY;
+                
+                // Apply velocity
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Wall collision
+                if (this.x - this.radius < WALLS.left) {
+                    this.x = WALLS.left + this.radius;
+                    this.vx *= -DAMPING;
+                }
+                if (this.x + this.radius > WALLS.right) {
+                    this.x = WALLS.right - this.radius;
+                    this.vx *= -DAMPING;
+                }
+
+                // Ground collision
+                if (this.y + this.radius > GROUND) {
+                    this.y = GROUND - this.radius;
+                    this.vy *= -DAMPING;
+                    this.vx *= 0.9;
+                    if (Math.abs(this.vy) < 0.5) {
+                        this.vy = 0;
+                        this.settled = true;
+                    }
+                }
+
+                // Fruit collision
+                fruits.forEach(other => {
+                    if (other === this || other.merging || this.merging) return;
+                    
+                    const dx = other.x - this.x;
+                    const dy = other.y - this.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const minDist = this.radius + other.radius;
+
+                    if (dist < minDist) {
+                        // Check for merge
+                        if (this.level === other.level && this.level < FRUITS.length - 1) {
+                            mergeFruits(this, other);
+                            return;
+                        }
+
+                        // Collision response
+                        const angle = Math.atan2(dy, dx);
+                        const overlap = minDist - dist;
+                        const pushX = Math.cos(angle) * overlap * 0.5;
+                        const pushY = Math.sin(angle) * overlap * 0.5;
+
+                        this.x -= pushX;
+                        this.y -= pushY;
+                        other.x += pushX;
+                        other.y += pushY;
+
+                        // Bounce
+                        const relVx = other.vx - this.vx;
+                        const relVy = other.vy - this.vy;
+                        const dot = relVx * Math.cos(angle) + relVy * Math.sin(angle);
+
+                        this.vx += dot * Math.cos(angle) * 0.5;
+                        this.vy += dot * Math.sin(angle) * 0.5;
+                        other.vx -= dot * Math.cos(angle) * 0.5;
+                        other.vy -= dot * Math.sin(angle) * 0.5;
+                    }
+                });
+
+                // Squash animation
+                if (this.scale < 1) {
+                    this.scale += 0.1;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                ctx.scale(this.scale, this.scale);
+
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.beginPath();
+                ctx.arc(2, 2, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Fruit circle background
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Emoji
+                ctx.font = `${this.radius * 1.5}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, 0, 0);
+
+                ctx.restore();
+            }
+        }
+
+        function spawnFruit() {
+            nextFruitLevel = Math.random() < 0.7 ? 
+                Math.floor(Math.random() * 3) : 
+                Math.floor(Math.random() * 5);
+            
+            document.getElementById('next-fruit-preview').textContent = FRUITS[nextFruitLevel].emoji;
+        }
+
+        function dropFruit() {
+            if (!canDrop || gameState !== 'PLAYING') return;
+
+            const fruit = new Fruit(mouseX, 50, nextFruitLevel);
+            fruits.push(fruit);
+            currentFruit = fruit;
+            canDrop = false;
+
+            setTimeout(() => {
+                canDrop = true;
+                spawnFruit();
+            }, 500);
+        }
+
+        function mergeFruits(fruitA, fruitB) {
+            if (fruitA.level >= FRUITS.length - 1) return;
+
+            fruitA.merging = true;
+            fruitB.merging = true;
+
+            const newX = (fruitA.x + fruitB.x) / 2;
+            const newY = (fruitA.y + fruitB.y) / 2;
+            const newLevel = fruitA.level + 1;
+
+            // Remove old fruits
+            fruits = fruits.filter(f => f !== fruitA && f !== fruitB);
+
+            // Create new fruit
+            const newFruit = new Fruit(newX, newY, newLevel);
+            newFruit.scale = 0.5;
+            fruits.push(newFruit);
+
+            // Update score
+            comboCount++;
+            const points = FRUITS[newLevel].points * (1 + comboCount * 0.1);
+            calculateScore(Math.floor(points));
+        }
+
+        function calculateScore(points) {
+            score += points;
+            document.getElementById('score').textContent = score;
+
+            if (score > highScore) {
+                highScore = score;
+                saveHighScore();
+                document.getElementById('high-score').textContent = highScore;
+            }
+        }
+
+        function saveHighScore() {
+            localStorage.setItem('suikaHighScore', highScore);
+        }
+
+        function checkCollision() {
+            // Check if any fruit is above danger line
+            for (let fruit of fruits) {
+                if (fruit.y - fruit.radius < DANGER_LINE && fruit.settled) {
+                    setTimeout(() => {
+                        if (fruit.y - fruit.radius < DANGER_LINE) {
+                            gameOver();
+                        }
+                    }, 1000);
+                }
+            }
+        }
+
+        function gameOver() {
+            gameState = 'GAME_OVER';
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-high-score').textContent = highScore;
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            document.getElementById('pause-btn').classList.add('hidden');
+            document.getElementById('next-fruit').classList.add('hidden');
+        }
+
+        function startGame() {
+            gameState = 'PLAYING';
+            fruits = [];
+            score = 0;
+            comboCount = 0;
+            canDrop = true;
+            
+            document.getElementById('score').textContent = score;
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('pause-btn').classList.remove('hidden');
+            document.getElementById('next-fruit').classList.remove('hidden');
+            
+            spawnFruit();
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function backToMenu() {
+            gameState = 'MENU';
+            document.getElementById('menu-screen').classList.remove('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+        }
+
+        function showInstructions() {
+            document.getElementById('instructions').classList.remove('hidden');
+            document.getElementById('menu-screen').classList.add('hidden');
+        }
+
+        function hideInstructions() {
+            document.getElementById('instructions').classList.add('hidden');
+            document.getElementById('menu-screen').classList.remove('hidden');
+        }
+
+        // Input handling
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+            mouseX = Math.max(WALLS.left + FRUITS[nextFruitLevel].size, 
+                            Math.min(WALLS.right - FRUITS[nextFruitLevel].size, mouseX));
+        });
+
+        canvas.addEventListener('click', dropFruit);
+
+        document.getElementById('pause-btn').addEventListener('click', () => {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                document.getElementById('pause-btn').textContent = '▶ Resume';
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                document.getElementById('pause-btn').textContent = '⏸ Pause';
+            }
+        });
+
+        // Game loop
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw danger line
+            ctx.strokeStyle = 'rgba(255, 0, 0, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(WALLS.left, DANGER_LINE);
+            ctx.lineTo(WALLS.right, DANGER_LINE);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            if (gameState === 'PLAYING') {
+                // Update and draw fruits
+                fruits.forEach(fruit => {
+                    fruit.update();
+                    fruit.draw();
+                });
+
+                // Draw preview fruit
+                if (canDrop) {
+                    ctx.globalAlpha = 0.5;
+                    ctx.font = `${FRUITS[nextFruitLevel].size * 1.5}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(FRUITS[nextFruitLevel].emoji, mouseX, 50);
+                    ctx.globalAlpha = 1;
+                }
+
+                checkCollision();
+
+                // Reset combo if no movement
+                if (fruits.every(f => Math.abs(f.vx) < 0.1 && Math.abs(f.vy) < 0.1)) {
+                    comboCount = 0;
+                }
+            } else {
+                // Just draw fruits when paused
+                fruits.forEach(fruit => fruit.draw());
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        spawnFruit();
+        gameLoop();
+    </script>
+</body>
+</html>
